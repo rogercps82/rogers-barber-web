@@ -609,6 +609,7 @@ export async function updateRecoveredPassword(newPassword: string): Promise<Auth
   if (error) {
     return { ok: false, error: translateSupabaseAuthError(error.message) };
   }
+  await supabase.auth.signOut();
   window.history.replaceState({}, document.title, window.location.pathname);
   return { ok: true, message: 'Senha redefinida com sucesso.' };
 }
