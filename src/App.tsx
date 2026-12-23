@@ -39,45 +39,53 @@ function AppShell() {
   // and auth callbacks must not route the user away from the password form.
   const recoveryFlowRef = useRef(false);
 
-  // Handle secure Supabase password-recovery links delivered through Android deep links.
+  // Initialize recovery routing before restoring a persisted session.
+  // On Android, the cold-start deep link must be checked first because it carries
+  // the one-time Supabase recovery credential used to open the new-password form.
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
     let active = true;
-    // Android can deliver the same cold-start URL through both appUrlOpen and getLaunchUrl.
-    // Supabase recovery codes are single-use, so process each exact URL only once.
     const handledUrls = new Set<string>();
+    let appUrlListener: { remove: () => Promise<void> } | null = null;
 
-    const handleRecoveryUrl = async (incomingUrl?: string | null) => {
-      if (!incomingUrl || !active || handledUrls.has(incomingUrl)) return;
+    const handleRecoveryUrl = async (incomingUrl?: string | null): Promise<boolean> => {
+      if (!incomingUrl || !active || handledUrls.has(incomingUrl)) return false;
+
       let parsed: URL;
       try {
         parsed = new URL(incomingUrl);
       } catch {
-        return;
+        return false;
       }
-      if (parsed.protocol !== 'com.rogersbarber.app:' ||
-          parsed.hostname !== 'auth' ||
-          parsed.pathname !== '/recovery') return;
+
+      if (
+        parsed.protocol !== 'com.rogersbarber.app:' ||
+        parsed.hostname !== 'auth' ||
+        parsed.pathname !== '/recovery'
+      ) return false;
 
       handledUrls.add(incomingUrl);
-      const supabase = getSupabaseClient();
-      if (!supabase) return;
       recoveryFlowRef.current = true;
-
       setShowSplash(false);
       setAuthLoading(true);
       setRouteNotice(null);
 
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        recoveryFlowRef.current = false;
+        setRouteNotice('Não foi possível validar o link. Verifique a conexão e solicite um novo e-mail.');
+        setAuthLoading(false);
+        return true;
+      }
+
       let authError: Error | null = null;
       let hasSession = false;
       try {
-        const code = parsed.searchParams.get('code');
-        const tokenHash = parsed.searchParams.get('token_hash');
-        const queryAccessToken = parsed.searchParams.get('access_token');
-        const queryRefreshToken = parsed.searchParams.get('refresh_token');
+        const code = parsed.searchParams.get('code') || new URLSearchParams(parsed.hash.slice(1)).get('code');
+        const tokenHash = parsed.searchParams.get('token_hash') || new URLSearchParams(parsed.hash.slice(1)).get('token_hash');
+        const query = new URLSearchParams(parsed.search);
         const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-        const accessToken = queryAccessToken || hash.get('access_token');
-        const refreshToken = queryRefreshToken || hash.get('refresh_token');
+        const accessToken = query.get('access_token') || hash.get('access_token');
+        const refreshToken = query.get('refresh_token') || hash.get('refresh_token');
 
         if (code) {
           const { data, error } = await supabase.auth.exchangeCodeForSession(code);
@@ -102,55 +110,63 @@ function AppShell() {
         authError = error instanceof Error ? error : new Error('Recovery link validation failed');
       }
 
-      if (!active) return;
+      if (!active) return true;
       if (authError || !hasSession) {
         recoveryFlowRef.current = false;
         setRouteNotice('Este link de recuperação é inválido ou expirou. Solicite um novo e-mail.');
         setPasswordRecovery(false);
         setAuthLoading(false);
-        return;
+        return true;
       }
 
+      // Keep the credential out of the visible URL after Supabase has accepted it.
       window.history.replaceState({}, document.title, window.location.pathname + '?recovery=1');
       setPasswordRecovery(true);
       setShowSplash(false);
       setAuthUser(null);
       setAuthLoading(false);
+      return true;
     };
 
-    const listener = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
-      void handleRecoveryUrl(url);
-    });
-    void CapacitorApp.getLaunchUrl()
-      .then((launch) => handleRecoveryUrl(launch?.url))
-      .catch(() => undefined);
-
-    return () => {
-      active = false;
-      void listener.then((handle) => handle.remove());
-    };
-  }, []);
-
-  // Restore session on startup and subscribe to live Supabase auth changes
-  useEffect(() => {
-    let active = true;
-    restoreSession().then((user) => {
+    const restoreNormalSession = async () => {
+      const user = await restoreSession();
       if (!active || recoveryFlowRef.current) return;
       setAuthUser(user);
       setAuthLoading(false);
-    });
+    };
 
     const unsubscribe = subscribeAuthChanges((user) => {
       if (!active || recoveryFlowRef.current) return;
       setAuthUser(user);
-      if (!user) {
-        setOwnerViewingClients(false);
-      }
+      if (!user) setOwnerViewingClients(false);
     });
+
+    const initialize = async () => {
+      if (Capacitor.isNativePlatform()) {
+        try {
+          // Register the warm-start listener before asking Android for its cold-start URL.
+          const listener = await CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+            void handleRecoveryUrl(url);
+          });
+          appUrlListener = listener;
+
+          const launch = await CapacitorApp.getLaunchUrl();
+          const wasRecoveryLink = await handleRecoveryUrl(launch?.url);
+          if (wasRecoveryLink && recoveryFlowRef.current) return;
+        } catch {
+          // A failed native URL lookup must not prevent ordinary sign-in.
+        }
+      }
+
+      await restoreNormalSession();
+    };
+
+    void initialize();
 
     return () => {
       active = false;
       unsubscribe();
+      if (appUrlListener) void appUrlListener.remove();
     };
   }, []);
 
