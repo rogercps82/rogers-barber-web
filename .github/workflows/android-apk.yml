@@ -37,7 +37,7 @@ jobs:
         run: npm install
 
       - name: Instalar Capacitor 7
-        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7
 
       - name: Validar TypeScript
         run: npm run lint
@@ -50,6 +50,9 @@ jobs:
 
       - name: Criar projeto Android
         run: npx cap add android
+
+      - name: Registrar deep link de recuperação no Android
+        run: python3 scripts/configure-android-deep-link.py
 
       - name: Sincronizar aplicação com Android
         run: npx cap sync android
