@@ -44,6 +44,7 @@ interface AuthPortalProps {
   notice?: string | null;
   onAuthenticated: (user: AuthUserProfile) => void;
   onReplaySplash: () => void;
+  onRecoveryComplete?: () => void;
 }
 
 export function AuthPortal({
@@ -51,6 +52,7 @@ export function AuthPortal({
   notice,
   onAuthenticated,
   onReplaySplash,
+  onRecoveryComplete,
 }: AuthPortalProps) {
   const { sfx } = useAppStore();
   const [view, setView] = useState<PortalView>(() =>
@@ -215,6 +217,7 @@ export function AuthPortal({
     setConfirmPassword('');
     setView('client');
     setClientTab('login');
+    onRecoveryComplete?.();
   };
 
   return (

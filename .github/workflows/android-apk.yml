@@ -1,85 +1,72 @@
-name: Roger's Barber - Android APK
+name: "Roger's Barber — Android APK"
 
 on:
   workflow_dispatch:
     inputs:
-      app:
-        description: Aplicativo para compilar
-        required: true
-        type: choice
-        options:
-          - clients
-          - admin
-          - both
-        default: both
       source_ref:
-        description: Branch que contém o código do aplicativo
+        description: Branch ou tag do código que será compilado
         required: true
         type: string
-        default: foundation/black-gold-luxury
+        default: fix/supabase-persistence-and-android-build
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  build-android:
+    name: Build Android APK (Capacitor)
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar código da branch escolhida
+      - name: Checkout do código
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_ref }}
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Configurar Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      - name: Instalar dependências web
+        run: npm install
 
-      - name: Compilar aplicativo Clientes
-        if: ${{ inputs.app == 'clients' || inputs.app == 'both' }}
-        working-directory: apps/clients
+      - name: Instalar Capacitor 7
+        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7
+
+      - name: Validar TypeScript
+        run: npm run lint
+
+      - name: Gerar aplicação web
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          flutter create --platforms=android --org com.rogersbarber .
-          flutter pub get
-          flutter build apk --release \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run build
 
-      - name: Compilar aplicativo ADM
-        if: ${{ inputs.app == 'admin' || inputs.app == 'both' }}
-        working-directory: apps/admin
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          flutter create --platforms=android --org com.rogersbarber .
-          flutter pub get
-          flutter build apk --release \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+      - name: Criar projeto Android
+        run: npx cap add android
 
-      - name: Publicar APK Clientes
-        if: ${{ inputs.app == 'clients' || inputs.app == 'both' }}
+      - name: Registrar deep link de recuperação no Android
+        run: python3 scripts/configure-android-deep-link.py
+
+      - name: Sincronizar aplicação com Android
+        run: npx cap sync android
+
+      - name: Compilar APK instalável de validação
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: rogers-barber-clientes-apk
-          path: apps/clients/build/app/outputs/flutter-apk/app-release.apk
+          name: rogers-barber-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
-      - name: Publicar APK ADM
-        if: ${{ inputs.app == 'admin' || inputs.app == 'both' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: rogers-barber-adm-apk
-          path: apps/admin/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          retention-days: 14

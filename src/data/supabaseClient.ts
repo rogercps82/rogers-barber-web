@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { Capacitor } from '@capacitor/core';
 
 /**
  * Supabase browser client adapter for Roger's Barber.
@@ -44,7 +45,9 @@ export function getSupabaseClient(): SupabaseClient | null {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true,
+      // Native deep links are parsed explicitly by App.tsx; avoid a second, competing
+      // browser URL callback processor on Capacitor Android.
+      detectSessionInUrl: !Capacitor.isNativePlatform(),
       storageKey: 'rogers-barber-sb-auth',
     },
   });

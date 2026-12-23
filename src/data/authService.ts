@@ -575,7 +575,7 @@ export async function requestPasswordRecovery(emailInput: string): Promise<AuthR
   const supabase = getSupabaseClient();
   if (supabase) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/?recovery=1`,
+      redirectTo: 'com.rogersbarber.app://auth/recovery',
     });
     if (error) {
       return { ok: false, error: translateSupabaseAuthError(error.message) };
@@ -609,6 +609,7 @@ export async function updateRecoveredPassword(newPassword: string): Promise<Auth
   if (error) {
     return { ok: false, error: translateSupabaseAuthError(error.message) };
   }
+  await supabase.auth.signOut();
   window.history.replaceState({}, document.title, window.location.pathname);
   return { ok: true, message: 'Senha redefinida com sucesso.' };
 }
