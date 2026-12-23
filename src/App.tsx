@@ -22,6 +22,8 @@ function AppShell() {
     ensureAuthenticatedClient,
     logoutClient,
     setAdminRole,
+    dataMode,
+    syncFromSupabase,
   } = useAppStore();
 
   const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
@@ -77,6 +79,15 @@ function AppShell() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser?.id, authUser?.role, authUser?.barberId]);
+
+  // Load the authenticated Supabase snapshot after the session is restored.
+  // The dependency list intentionally tracks the authenticated identity, not the
+  // inline context callback, to avoid re-fetch loops after state updates.
+  useEffect(() => {
+    if (!authUser || dataMode !== 'supabase') return;
+    void syncFromSupabase();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser?.id, dataMode]);
 
   // Route protection: prevent client accounts from bypassing into #admin
   useEffect(() => {
