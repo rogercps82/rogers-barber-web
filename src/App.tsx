@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { Loader2, ShieldAlert, X } from 'lucide-react';
 import { AdminApp } from './components/AdminApp';
@@ -14,6 +16,7 @@ import {
   subscribeAuthChanges,
 } from './data/authService';
 import { AuthUserProfile, isAdminRole } from './data/authTypes';
+import { getSupabaseClient } from './data/supabaseClient';
 
 function AppShell() {
   const {
@@ -29,9 +32,58 @@ function AppShell() {
   const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [showSplash, setShowSplash] = useState(() => !isPasswordRecoveryUrl());
+  const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryUrl());
   const [ownerViewingClients, setOwnerViewingClients] = useState(false);
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
 
+  // Handle secure Supabase password-recovery links delivered through Android deep links.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+
+    const handleRecoveryUrl = async (incomingUrl?: string | null) => {
+      if (!incomingUrl || !active) return;
+      let parsed: URL;
+      try { parsed = new URL(incomingUrl); } catch { return; }
+      if (parsed.protocol !== 'com.rogersbarber.app:') return;
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
+      const code = parsed.searchParams.get('code');
+      let authError: Error | null = null;
+      let hasSession = false;
+      if (code) {
+        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+        authError = error;
+        hasSession = Boolean(data.session);
+      } else {
+        const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+        const accessToken = hash.get('access_token');
+        const refreshToken = hash.get('refresh_token');
+        if (accessToken && refreshToken) {
+          const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+          authError = error;
+          hasSession = Boolean(data.session);
+        }
+      }
+
+      if (!active) return;
+      if (authError || !hasSession) {
+        setRouteNotice('Este link de recuperação é inválido ou expirou. Solicite um novo e-mail.');
+        setPasswordRecovery(false);
+        return;
+      }
+      window.history.replaceState({}, document.title, window.location.pathname + '?recovery=1');
+      setPasswordRecovery(true);
+      setShowSplash(false);
+      setAuthLoading(false);
+      setAuthUser(null);
+    };
+
+    const listener = CapacitorApp.addListener('appUrlOpen', ({ url }) => { void handleRecoveryUrl(url); });
+    void CapacitorApp.getLaunchUrl().then((launch) => handleRecoveryUrl(launch?.url));
+    return () => { active = false; void listener.then((handle) => handle.remove()); };
+  }, []);
   // Restore session on startup and subscribe to live Supabase auth changes
   useEffect(() => {
     let active = true;
@@ -125,7 +177,9 @@ function AppShell() {
     ? 'splash'
     : authLoading
       ? 'loading'
-      : !authUser
+      : passwordRecovery
+        ? 'password-recovery'
+        : !authUser
         ? 'auth'
         : isAdminRole(authUser.role) && !(authUser.role === 'owner' && ownerViewingClients)
           ? `admin-${authUser.id}`
@@ -176,6 +230,14 @@ function AppShell() {
                 Verificando sessão segura
               </span>
             </div>
+          ) : passwordRecovery ? (
+            <AuthPortal
+              initialView="recovery-reset"
+              onRecoveryComplete={() => { setPasswordRecovery(false); setAuthUser(null); }}
+              notice={routeNotice}
+              onAuthenticated={handleAuthenticated}
+              onReplaySplash={() => { sfx('switch'); setShowSplash(true); }}
+            />
           ) : !authUser ? (
             <AuthPortal
               notice={routeNotice}
