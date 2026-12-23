@@ -40,50 +40,92 @@ function AppShell() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let active = true;
+    // Android can deliver the same cold-start URL through both appUrlOpen and getLaunchUrl.
+    // Supabase recovery codes are single-use, so process each exact URL only once.
+    const handledUrls = new Set<string>();
 
     const handleRecoveryUrl = async (incomingUrl?: string | null) => {
-      if (!incomingUrl || !active) return;
+      if (!incomingUrl || !active || handledUrls.has(incomingUrl)) return;
       let parsed: URL;
-      try { parsed = new URL(incomingUrl); } catch { return; }
-      if (parsed.protocol !== 'com.rogersbarber.app:') return;
+      try {
+        parsed = new URL(incomingUrl);
+      } catch {
+        return;
+      }
+      if (parsed.protocol !== 'com.rogersbarber.app:' ||
+          parsed.hostname !== 'auth' ||
+          parsed.pathname !== '/recovery') return;
+
+      handledUrls.add(incomingUrl);
       const supabase = getSupabaseClient();
       if (!supabase) return;
 
-      const code = parsed.searchParams.get('code');
+      setShowSplash(false);
+      setAuthLoading(true);
+      setRouteNotice(null);
+
       let authError: Error | null = null;
       let hasSession = false;
-      if (code) {
-        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-        authError = error;
-        hasSession = Boolean(data.session);
-      } else {
+      try {
+        const code = parsed.searchParams.get('code');
+        const tokenHash = parsed.searchParams.get('token_hash');
+        const queryAccessToken = parsed.searchParams.get('access_token');
+        const queryRefreshToken = parsed.searchParams.get('refresh_token');
         const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-        const accessToken = hash.get('access_token');
-        const refreshToken = hash.get('refresh_token');
-        if (accessToken && refreshToken) {
-          const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        const accessToken = queryAccessToken || hash.get('access_token');
+        const refreshToken = queryRefreshToken || hash.get('refresh_token');
+
+        if (code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+          authError = error;
+          hasSession = Boolean(data.session);
+        } else if (tokenHash) {
+          const { data, error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: 'recovery',
+          });
+          authError = error;
+          hasSession = Boolean(data.session);
+        } else if (accessToken && refreshToken) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
           authError = error;
           hasSession = Boolean(data.session);
         }
+      } catch (error) {
+        authError = error instanceof Error ? error : new Error('Recovery link validation failed');
       }
 
       if (!active) return;
       if (authError || !hasSession) {
         setRouteNotice('Este link de recuperação é inválido ou expirou. Solicite um novo e-mail.');
         setPasswordRecovery(false);
+        setAuthLoading(false);
         return;
       }
+
       window.history.replaceState({}, document.title, window.location.pathname + '?recovery=1');
       setPasswordRecovery(true);
       setShowSplash(false);
-      setAuthLoading(false);
       setAuthUser(null);
+      setAuthLoading(false);
     };
 
-    const listener = CapacitorApp.addListener('appUrlOpen', ({ url }) => { void handleRecoveryUrl(url); });
-    void CapacitorApp.getLaunchUrl().then((launch) => handleRecoveryUrl(launch?.url));
-    return () => { active = false; void listener.then((handle) => handle.remove()); };
+    const listener = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+      void handleRecoveryUrl(url);
+    });
+    void CapacitorApp.getLaunchUrl()
+      .then((launch) => handleRecoveryUrl(launch?.url))
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+      void listener.then((handle) => handle.remove());
+    };
   }, []);
+
   // Restore session on startup and subscribe to live Supabase auth changes
   useEffect(() => {
     let active = true;
