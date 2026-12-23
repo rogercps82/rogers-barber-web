@@ -1,0 +1,250 @@
+@import "tailwindcss";
+
+@theme {
+  --color-luxury-black: #050506;
+  --color-luxury-nav: #0a0a0c;
+  --color-luxury-panel: #0e0e11;
+  --color-luxury-panel-2: #151519;
+  --color-luxury-panel-3: #1d1d22;
+  --color-luxury-gold: #e2c480;
+  --color-luxury-gold-bright: #f7e4b4;
+  --color-luxury-gold-deep: #b89246;
+  --color-luxury-muted: #a09d96;
+  --color-luxury-ivory: #f7f4ee;
+  --color-luxury-line: rgba(255, 255, 255, 0.08);
+  --color-luxury-danger: #e97c72;
+  --color-luxury-success: #79cfa0;
+  --color-luxury-warn: #ebb85e;
+  --font-display: "Cinzel", Georgia, serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #050506;
+    color: #f7f4ee;
+    margin: 0;
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    outline-color: #e2c480;
+  }
+}
+
+.scroll-strip {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smoked obsidian glass surface — clean neutral noir (no muddy brown) */
+.surface-obsidian {
+  background: linear-gradient(165deg, rgba(20, 20, 24, 0.92) 0%, rgba(11, 11, 13, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 50px -28px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.surface-obsidian:hover {
+  border-color: rgba(226, 196, 128, 0.24);
+}
+
+/* Luminous warm champagne gold */
+.surface-gold-sheen {
+  background: linear-gradient(135deg, #f9e8bc 0%, #e2c480 48%, #c0984c 100%);
+}
+
+/* Crisp luxury metallic gold button with smooth sweeping sheen */
+.btn-gold-luxury {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f7e4b4 0%, #dfc079 52%, #b99347 100%);
+  color: #050506;
+  box-shadow:
+    0 12px 32px -10px rgba(226, 196, 128, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+
+.btn-gold-luxury::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.5) 48%,
+    transparent 62%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.btn-gold-luxury:hover::after {
+  transform: translateX(130%);
+}
+
+.btn-gold-luxury:hover {
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 16px 38px -8px rgba(226, 196, 128, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+.btn-gold-luxury:active {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Opacity-gradient editorial fade-in mask */
+@keyframes gradientFadeReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+    -webkit-mask-position: 0% 100%;
+    mask-position: 0% 100%;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+  }
+}
+
+.reveal-gradient {
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, 0.15) 75%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, 0.15) 75%, transparent 100%);
+  -webkit-mask-size: 100% 240%;
+  mask-size: 100% 240%;
+  animation: gradientFadeReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Soft slow architectural Ken Burns drift */
+@keyframes heroKenBurns {
+  0% {
+    transform: scale(1.01) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.075) translate3d(-0.8%, -0.6%, 0);
+  }
+  100% {
+    transform: scale(1.01) translate3d(0, 0, 0);
+  }
+}
+
+.animate-ken-burns {
+  animation: heroKenBurns 24s ease-in-out infinite;
+}
+
+@keyframes crestLightSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.animate-crest-sweep {
+  animation: crestLightSweep 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.2s 1 forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ken-burns,
+  .animate-crest-sweep,
+  .reveal-gradient {
+    animation: none !important;
+    transition: none !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+    opacity: 1 !important;
+  }
+}
+
+.reduce-motion * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Refined obsidian spotlight backdrop (neutral onyx + whispered champagne top wash) */
+.ambient-obsidian-bg {
+  background-color: #050506;
+  background-image:
+    radial-gradient(68% 40% at 50% -12%, rgba(226, 196, 128, 0.085) 0%, transparent 68%),
+    radial-gradient(45% 32% at 92% 8%, rgba(255, 255, 255, 0.03) 0%, transparent 70%);
+}
+
+/* Styled range input */
+input[type="range"].luxury-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e2c480 0%, #2a2a30 100%);
+}
+
+input[type="range"].luxury-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background: #f7e4b4;
+  border: 2px solid #050506;
+  box-shadow: 0 0 14px rgba(226, 196, 128, 0.72);
+  cursor: pointer;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(86%) sepia(20%) saturate(500%) hue-rotate(6deg) brightness(98%);
+  cursor: pointer;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #070709;
+}
+::-webkit-scrollbar-thumb {
+  background: #2c2c33;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #5c4f35;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .surface-obsidian {
+    background: #ffffff !important;
+    border-color: #d4d4d4 !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
+}
