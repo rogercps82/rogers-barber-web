@@ -575,7 +575,7 @@ export async function requestPasswordRecovery(emailInput: string): Promise<AuthR
   const supabase = getSupabaseClient();
   if (supabase) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/?recovery=1`,
+      redirectTo: 'com.rogersbarber.app://auth/recovery',
     });
     if (error) {
       return { ok: false, error: translateSupabaseAuthError(error.message) };
