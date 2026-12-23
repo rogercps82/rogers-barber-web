@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
@@ -35,6 +35,9 @@ function AppShell() {
   const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryUrl());
   const [ownerViewingClients, setOwnerViewingClients] = useState(false);
   const [routeNotice, setRouteNotice] = useState<string | null>(null);
+  // While a recovery deep link is being validated, normal session restoration
+  // and auth callbacks must not route the user away from the password form.
+  const recoveryFlowRef = useRef(false);
 
   // Handle secure Supabase password-recovery links delivered through Android deep links.
   useEffect(() => {
@@ -59,6 +62,7 @@ function AppShell() {
       handledUrls.add(incomingUrl);
       const supabase = getSupabaseClient();
       if (!supabase) return;
+      recoveryFlowRef.current = true;
 
       setShowSplash(false);
       setAuthLoading(true);
@@ -100,6 +104,7 @@ function AppShell() {
 
       if (!active) return;
       if (authError || !hasSession) {
+        recoveryFlowRef.current = false;
         setRouteNotice('Este link de recuperação é inválido ou expirou. Solicite um novo e-mail.');
         setPasswordRecovery(false);
         setAuthLoading(false);
@@ -130,13 +135,13 @@ function AppShell() {
   useEffect(() => {
     let active = true;
     restoreSession().then((user) => {
-      if (!active) return;
+      if (!active || recoveryFlowRef.current) return;
       setAuthUser(user);
       setAuthLoading(false);
     });
 
     const unsubscribe = subscribeAuthChanges((user) => {
-      if (!active) return;
+      if (!active || recoveryFlowRef.current) return;
       setAuthUser(user);
       if (!user) {
         setOwnerViewingClients(false);
@@ -275,7 +280,7 @@ function AppShell() {
           ) : passwordRecovery ? (
             <AuthPortal
               initialView="recovery-reset"
-              onRecoveryComplete={() => { setPasswordRecovery(false); setAuthUser(null); }}
+              onRecoveryComplete={() => { recoveryFlowRef.current = false; setPasswordRecovery(false); setAuthUser(null); }}
               notice={routeNotice}
               onAuthenticated={handleAuthenticated}
               onReplaySplash={() => { sfx('switch'); setShowSplash(true); }}
