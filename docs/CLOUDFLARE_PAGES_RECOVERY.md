@@ -4,7 +4,7 @@
 
 - Framework preset: Vite
 - Production branch: `feat/https-password-recovery-cloudflare` durante a validação (depois usar a branch principal aprovada)
-- Build command: `npm run build`
+- Build command: `npm install && npm install --no-save @capacitor/core@7 @capacitor/app@7 && npm run build`
 - Build output directory: `dist`
 - Root directory: `/`
 
