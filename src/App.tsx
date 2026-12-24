@@ -64,7 +64,7 @@ function AppShell() {
       const isHttpsRecovery =
         parsed.protocol === 'https:' &&
         parsed.hostname === 'rogers-barber-web.pages.dev' &&
-        parsed.pathname.replace(/\\/+$/, '') === '/auth/recovery';
+        parsed.pathname.replace(/\/+$/, '') === '/auth/recovery';
 
       if (!isNativeRecovery && !isHttpsRecovery) return false;
 
