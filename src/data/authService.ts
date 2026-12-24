@@ -10,7 +10,7 @@ import {
   normalizePermissions,
   UserPermissions,
 } from './authTypes';
-import { getSupabaseClient, getSupabaseConfig } from './supabaseClient';
+import { getPasswordRecoveryRequestClient, getSupabaseClient, getSupabaseConfig } from './supabaseClient';
 
 /**
  * Dual-mode Auth & RBAC Service for Roger's Barber.
@@ -573,9 +573,12 @@ export async function requestPasswordRecovery(emailInput: string): Promise<AuthR
     return { ok: false, error: 'Informe um e-mail válido.' };
   }
 
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+  // Request the recovery email with a dedicated implicit-flow client.
+  // This avoids a PKCE verifier stored inside the Android WebView that Chrome
+  // cannot access when the user opens the email link externally.
+  const recoveryClient = getPasswordRecoveryRequestClient();
+  if (recoveryClient) {
+    const { error } = await recoveryClient.auth.resetPasswordForEmail(email, {
       redirectTo: 'https://rogers-barber-web.pages.dev/auth/recovery',
     });
     if (error) {
