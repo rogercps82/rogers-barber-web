@@ -10,7 +10,7 @@ import {
   normalizePermissions,
   UserPermissions,
 } from './authTypes';
-import { getSupabaseClient, getSupabaseConfig } from './supabaseClient';
+import { getPasswordRecoveryRequestClient, getSupabaseClient, getSupabaseConfig } from './supabaseClient';
 
 /**
  * Dual-mode Auth & RBAC Service for Roger's Barber.
@@ -227,7 +227,8 @@ export function hasLocalOwnerConfigured(): boolean {
 export function isPasswordRecoveryUrl(): boolean {
   const hash = window.location.hash.toLowerCase();
   const search = window.location.search.toLowerCase();
-  return hash.includes('type=recovery') || search.includes('recovery=1');
+  const recoveryPath = window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/auth/recovery';
+  return recoveryPath || hash.includes('type=recovery') || search.includes('recovery=1');
 }
 
 export async function restoreSession(): Promise<AuthUserProfile | null> {
@@ -572,10 +573,13 @@ export async function requestPasswordRecovery(emailInput: string): Promise<AuthR
     return { ok: false, error: 'Informe um e-mail válido.' };
   }
 
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: 'com.rogersbarber.app://auth/recovery',
+  // Request the recovery email with a dedicated implicit-flow client.
+  // This avoids a PKCE verifier stored inside the Android WebView that Chrome
+  // cannot access when the user opens the email link externally.
+  const recoveryClient = getPasswordRecoveryRequestClient();
+  if (recoveryClient) {
+    const { error } = await recoveryClient.auth.resetPasswordForEmail(email, {
+      redirectTo: 'https://rogers-barber-web.pages.dev/auth/recovery',
     });
     if (error) {
       return { ok: false, error: translateSupabaseAuthError(error.message) };
@@ -605,13 +609,47 @@ export async function updateRecoveredPassword(newPassword: string): Promise<Auth
       error: 'A redefinição por link exige conexão ativa com o Supabase Auth.',
     };
   }
-  const { error } = await supabase.auth.updateUser({ password: newPassword });
-  if (error) {
-    return { ok: false, error: translateSupabaseAuthError(error.message) };
+  try {
+    // Check the recovery session before attempting the password update. This
+    // distinguishes an expired/missing recovery session from a rejected update.
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      return {
+        ok: false,
+        error: `Não foi possível verificar a sessão de recuperação. Código: ${sessionError.code || sessionError.name || 'AUTH_SESSION_ERROR'}.`,
+      };
+    }
+    if (!sessionData.session) {
+      return {
+        ok: false,
+        error: 'A sessão segura de recuperação não está ativa neste navegador. O link pode ter expirado ou não ter sido validado. Não solicite outro link ainda; informe esta mensagem ao suporte.',
+      };
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      const code = error.code || error.name || 'AUTH_UPDATE_ERROR';
+      const status = typeof error.status === 'number' ? `HTTP ${error.status}` : 'HTTP não informado';
+      const safeMessage = String(error.message || 'Erro sem descrição')
+        .replace(/https?:\/\/\S+/gi, '[URL ocultada]')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[e-mail ocultado]')
+        .replace(/(access_token|refresh_token|token_hash|code)=([^&\s]+)/gi, '$1=[ocultado]')
+        .slice(0, 180);
+      return {
+        ok: false,
+        error: `Falha ao salvar a nova senha. Código: ${code}; ${status}. Detalhe: ${safeMessage}`,
+      };
+    }
+    await supabase.auth.signOut();
+    window.history.replaceState({}, document.title, window.location.pathname);
+    return { ok: true, message: 'Senha redefinida com sucesso.' };
+  } catch (cause) {
+    const error = cause instanceof Error ? cause : new Error('Erro inesperado');
+    return {
+      ok: false,
+      error: `Falha inesperada ao salvar a senha. Tipo: ${error.name || 'Error'}. Detalhe: ${String(error.message || 'sem descrição').slice(0, 160)}`,
+    };
   }
-  await supabase.auth.signOut();
-  window.history.replaceState({}, document.title, window.location.pathname);
-  return { ok: true, message: 'Senha redefinida com sucesso.' };
 }
 
 export async function signOutAccount(): Promise<void> {
