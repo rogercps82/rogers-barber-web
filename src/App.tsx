@@ -57,11 +57,16 @@ function AppShell() {
         return false;
       }
 
-      if (
-        parsed.protocol !== 'com.rogersbarber.app:' ||
-        parsed.hostname !== 'auth' ||
-        parsed.pathname !== '/recovery'
-      ) return false;
+      const isNativeRecovery =
+        parsed.protocol === 'com.rogersbarber.app:' &&
+        parsed.hostname === 'auth' &&
+        parsed.pathname === '/recovery';
+      const isHttpsRecovery =
+        parsed.protocol === 'https:' &&
+        parsed.hostname === 'rogers-barber-web.pages.dev' &&
+        parsed.pathname.replace(/\\/+$/, '') === '/auth/recovery';
+
+      if (!isNativeRecovery && !isHttpsRecovery) return false;
 
       handledUrls.add(incomingUrl);
       recoveryFlowRef.current = true;
@@ -156,6 +161,11 @@ function AppShell() {
         } catch {
           // A failed native URL lookup must not prevent ordinary sign-in.
         }
+      } else if (isPasswordRecoveryUrl()) {
+        // Supabase redirects browser recovery links back to this HTTPS route.
+        // Validate the one-time code/tokens before allowing the new-password form.
+        const wasRecoveryLink = await handleRecoveryUrl(window.location.href);
+        if (wasRecoveryLink && recoveryFlowRef.current) return;
       }
 
       await restoreNormalSession();
