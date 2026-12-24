@@ -628,9 +628,9 @@ export async function updateRecoveredPassword(newPassword: string): Promise<Auth
       const code = error.code || error.name || 'AUTH_UPDATE_ERROR';
       const status = typeof error.status === 'number' ? `HTTP ${error.status}` : 'HTTP não informado';
       const safeMessage = String(error.message || 'Erro sem descrição')
-        .replace(/https?:\\/\\/\\S+/gi, '[URL ocultada]')
-        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[e-mail ocultado]')
-        .replace(/(access_token|refresh_token|token_hash|code)=([^&\\s]+)/gi, '$1=[ocultado]')
+        .replace(/https?:\/\/\S+/gi, '[URL ocultada]')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[e-mail ocultado]')
+        .replace(/(access_token|refresh_token|token_hash|code)=([^&\s]+)/gi, '$1=[ocultado]')
         .slice(0, 180);
       return {
         ok: false,
