@@ -22,7 +22,6 @@ import {
   getPasswordStrength,
   getRemainingCooldownSeconds,
   hasLocalOwnerConfigured,
-  isPasswordRecoveryUrl,
   isSupabaseAuthActive,
   registerClientAccount,
   requestPasswordRecovery,
@@ -55,9 +54,10 @@ export function AuthPortal({
   onRecoveryComplete,
 }: AuthPortalProps) {
   const { sfx } = useAppStore();
-  const [view, setView] = useState<PortalView>(() =>
-    isPasswordRecoveryUrl() ? 'recovery-reset' : initialView
-  );
+  // The recovery form is shown only when App.tsx has validated the one-time
+  // Supabase recovery credential and explicitly passes initialView='recovery-reset'.
+  // A URL path alone is never proof of an authenticated recovery session.
+  const [view, setView] = useState<PortalView>(initialView);
   const [clientTab, setClientTab] = useState<ClientFormTab>('login');
   const [adminTab, setAdminTab] = useState<AdminFormTab>(() =>
     !isSupabaseAuthActive() && !hasLocalOwnerConfigured() ? 'bootstrap' : 'login'
