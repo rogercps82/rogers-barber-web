@@ -228,7 +228,8 @@ export function hasLocalOwnerConfigured(): boolean {
 export function isPasswordRecoveryUrl(): boolean {
   const hash = window.location.hash.toLowerCase();
   const search = window.location.search.toLowerCase();
-  return hash.includes('type=recovery') || search.includes('recovery=1');
+  const recoveryPath = window.location.pathname.replace(/\\/+$/, '').toLowerCase() === '/auth/recovery';
+  return recoveryPath || hash.includes('type=recovery') || search.includes('recovery=1');
 }
 
 export async function restoreSession(): Promise<AuthUserProfile | null> {
