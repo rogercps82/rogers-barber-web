@@ -10,6 +10,7 @@ import {
   normalizePermissions,
   UserPermissions,
 } from './authTypes';
+import { Capacitor } from '@capacitor/core';
 import { getPasswordRecoveryRequestClient, getSupabaseClient, getSupabaseConfig } from './supabaseClient';
 
 /**
@@ -573,10 +574,17 @@ export async function requestPasswordRecovery(emailInput: string): Promise<AuthR
     return { ok: false, error: 'Informe um e-mail válido.' };
   }
 
-  // Request the recovery email with a dedicated implicit-flow client.
-  // This avoids a PKCE verifier stored inside the Android WebView that Chrome
-  // cannot access when the user opens the email link externally.
-  const recoveryClient = getPasswordRecoveryRequestClient();
+  // In the Android APK, the request originates inside the WebView while the
+  // email link opens in Chrome. Keep the isolated implicit-flow client there
+  // so no PKCE verifier is stranded in the WebView.
+  //
+  // On the website, use the persistent browser client (PKCE). The user requests
+  // and opens the email link in the same browser, so the verifier remains
+  // available when App.tsx exchanges the returned ?code=... on /auth/recovery.
+  const recoveryClient = Capacitor.isNativePlatform()
+    ? getPasswordRecoveryRequestClient()
+    : getSupabaseClient();
+
   if (recoveryClient) {
     const { error } = await recoveryClient.auth.resetPasswordForEmail(email, {
       redirectTo: 'https://rogers-barber-web.pages.dev/auth/recovery',
