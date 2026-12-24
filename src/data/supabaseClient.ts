@@ -47,7 +47,11 @@ export function getSupabaseClient(): SupabaseClient | null {
       autoRefreshToken: true,
       // Native deep links are parsed explicitly by App.tsx; avoid a second, competing
       // browser URL callback processor on Capacitor Android.
-      detectSessionInUrl: !Capacitor.isNativePlatform(),
+      // Recovery URLs are validated explicitly by App.tsx so code exchange cannot race
+      // Supabase's automatic URL callback processing on the password-reset screen.
+      detectSessionInUrl:
+        !Capacitor.isNativePlatform() &&
+        window.location.pathname.replace(/\\/+$/, '').toLowerCase() !== '/auth/recovery',
       storageKey: 'rogers-barber-sb-auth',
     },
   });
