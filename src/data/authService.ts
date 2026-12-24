@@ -1,4 +1,3 @@
-import { Capacitor } from '@capacitor/core';
 import {
   AuthResult,
   AuthRole,
@@ -577,9 +576,7 @@ export async function requestPasswordRecovery(emailInput: string): Promise<AuthR
   const supabase = getSupabaseClient();
   if (supabase) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: Capacitor.isNativePlatform()
-        ? 'com.rogersbarber.app://auth/recovery'
-        : `${window.location.origin}/auth/recovery`,
+      redirectTo: 'https://rogers-barber-web.pages.dev/auth/recovery',
     });
     if (error) {
       return { ok: false, error: translateSupabaseAuthError(error.message) };
