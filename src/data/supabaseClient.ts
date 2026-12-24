@@ -51,7 +51,7 @@ export function getSupabaseClient(): SupabaseClient | null {
       // Supabase's automatic URL callback processing on the password-reset screen.
       detectSessionInUrl:
         !Capacitor.isNativePlatform() &&
-        window.location.pathname.replace(/\\/+$/, '').toLowerCase() !== '/auth/recovery',
+        window.location.pathname.replace(/\/+$/, '').toLowerCase() !== '/auth/recovery',
       storageKey: 'rogers-barber-sb-auth',
     },
   });
