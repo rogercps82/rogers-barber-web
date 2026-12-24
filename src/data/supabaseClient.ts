@@ -59,6 +59,32 @@ export function getSupabaseClient(): SupabaseClient | null {
   return cachedClient;
 }
 
+/**
+ * Isolated client used only to request password-recovery emails.
+ *
+ * The APK opens email links in Chrome, which is a different browser storage
+ * context from the Android WebView. PKCE would require the verifier created
+ * in the WebView to exchange the code in Chrome. Implicit recovery avoids
+ * that cross-browser verifier dependency; the HTTPS recovery page then
+ * validates the returned one-time tokens with the regular app client.
+ *
+ * This client never persists a session and does not change normal sign-in.
+ */
+export function getPasswordRecoveryRequestClient(): SupabaseClient | null {
+  const config = getSupabaseConfig();
+  if (!config.isConfigured) return null;
+
+  return createClient(config.url, config.publishableKey, {
+    auth: {
+      flowType: 'implicit',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'rogers-barber-recovery-request',
+    },
+  });
+}
+
 export async function testSupabaseConnection(): Promise<{
   ok: boolean;
   message: string;
